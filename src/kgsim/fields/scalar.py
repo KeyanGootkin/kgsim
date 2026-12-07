@@ -136,6 +136,7 @@ class ScalarField:
                 self.cache[i] if self.caching and i in self.cache \
                 else self.reader(self.file_names[i], i) for i in item
             ])
+            case _: raise KeyError(f"key: {item} of type {type(item)}, must be int, slice or iterable thereof")
 
     def _from_folder_of_h5(self, path: Folder) -> None:
         self.file_names: list = sorted(self.path.glob("*.h5"))
