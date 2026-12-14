@@ -15,7 +15,7 @@ from kplot.cmaps import lch_cmap, auto_norm, Cmap, Norm, default_cmap, parse_col
 from kplot.plot import periodic_lines, line2segments
 from kplot.image import show, move_image
 from kplot.movie import func_video
-from numpy import linspace, arange, array, ndarray, asarray, pad, zeros
+import numpy as np
 from numpy.typing import ArrayLike
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
@@ -84,37 +84,37 @@ class Particle:
             self,
             species: Species = Species("default"),
             tag: str = "0",
-            x: ArrayLike = array([]),
-            y: ArrayLike = array([]),
-            z: ArrayLike = array([]),
-            vx: ArrayLike = array([]),
-            vy: ArrayLike = array([]),
-            vz: ArrayLike = array([]),
-            t: ArrayLike = array([])
+            x: ArrayLike = np.array([]),
+            y: ArrayLike = np.array([]),
+            z: ArrayLike = np.array([]),
+            vx: ArrayLike = np.array([]),
+            vy: ArrayLike = np.array([]),
+            vz: ArrayLike = np.array([]),
+            t: ArrayLike = np.array([])
         ) -> None:
         """docstring"""
         self.species = species
         self.parent = species.parent
         self.tag = tag
-        self.t = array(t)
+        self.t = np.array(t)
         # align the vectors
         match len(x), len(y), len(z):
             case nx, ny, nz if nx==ny and ny==nz:
-                self.x, self.y, self.z = array(x), array(y), array(z)
+                self.x, self.y, self.z = np.array(x), np.array(y), np.array(z)
             case nx, ny, 0 if nx==ny:
-                self.x, self.y, self.z = array(x), array(y), zeros(nx)
+                self.x, self.y, self.z = np.array(x), np.array(y), np.zeros(nx)
             case nx, 0, 0:
-                self.x, self.y, self.z = array(x), zeros(nx), zeros(nx)
+                self.x, self.y, self.z = np.array(x), np.zeros(nx), np.zeros(nx)
             case _:
                 raise ValueError("the sizes of x, y, z must be the same")
         self.position = Vector(self.x, self.y, self.z)
         match len(vx), len(vy), len(vz):
             case nx, ny, nz if nx==ny and ny==nz:
-                self.vx, self.vy, self.vz = array(vx), array(vy), array(vz)
+                self.vx, self.vy, self.vz = np.array(vx), np.array(vy), np.array(vz)
             case nx, ny, 0 if nx==ny:
-                self.vx, self.vy, self.vz = array(vx), array(vy), zeros(nx)
+                self.vx, self.vy, self.vz = np.array(vx), np.array(vy), np.zeros(nx)
             case nx, 0, 0:
-                self.vx, self.vy, self.vz = array(vx), zeros(nx), zeros(nx)
+                self.vx, self.vy, self.vz = np.array(vx), np.zeros(nx), np.zeros(nx)
             case _:
                 raise ValueError("the sizes of x, y, z must be the same")
         self.velocity = Vector(self.vx, self.vy, self.vz)
@@ -133,8 +133,8 @@ class Particle:
         trail = (self.x[i_start: i], self.y[i_start:i])
         domain = ((0, self.parent.size[0]), (0, self.parent.size[1]))
         match alpha:
-            case 'fade': a = linspace(0, 1, n_trail)
-            case float(x): a = zeros(n_trail)+x
+            case 'fade': a = np.linspace(0, 1, n_trail)
+            case float(x): a = np.zeros(n_trail)+x
             case _: raise TypeError(f"alpha is {alpha} but must be float or 'fade'")
         xs, ys, alphas = periodic_lines(
             *trail, domain,
@@ -190,14 +190,14 @@ class Particle:
         p = self.species.pipsi
         match field:
             case ScalarField():
-                return array([
+                return np.array([
                     particle_interp(xi, yi, dx, dy, fi) for xi, yi, fi in zip(self.x[::p], self.y[::p], field)
                 ])
             case VectorField():
                 comps = []
                 ordered_fields = [field.y,field.x,] if len(field.components)==2 else [field.x, field.y, field.z]
                 for fieldi in ordered_fields:
-                    ci = array([
+                    ci = np.array([
                         particle_interp(xi, yi, dx, dy, fi)\
                         for xi, yi, fi in zip(self.x[::p], self.y[::p], fieldi)
                     ])
@@ -234,7 +234,7 @@ class Population:
 def video_particle_over(
         vname: str,
         particles: list[Particle] | Population,
-        background: ndarray|ScalarField,
+        background: np.ndarray|ScalarField,
         ax: Optional[Axes] = None,
         axis_off: bool = False,
         trail: int = 200, # length of the particle trails
@@ -249,8 +249,8 @@ def video_particle_over(
     sim = pop[0].parent
     #setup background
     Lx, Ly = sim.input.boxsize
-    x_grid = arange(0, Lx, sim.dx)
-    y_grid = arange(0, Ly, sim.dy)
+    x_grid = np.arange(0, Lx, sim.dx)
+    y_grid = np.arange(0, Ly, sim.dy)
     norm = auto_norm(norm, background)
     #plot background
     fig,ax,img = show(
@@ -284,7 +284,7 @@ def video_particle_over(
             segs, alphas = part.trail_segments(i=pi, n_trail=trail)
             trail_segments += list(segs)
             trail_alphas += list(alphas)
-        if asarray(trail_segments).size == 0: return None
+        if np.asarray(trail_segments).size == 0: return None
         lc.set_segments(trail_segments)
         lc.set_alpha(trail_alphas)
     func_video(
@@ -294,7 +294,7 @@ def video_particle_over(
 
 
 def follow_particle_video(
-        vname: str, part: Particle, background: ndarray,
+        vname: str, part: Particle, background: np.ndarray,
         window=20,
         norm='linear',
         ax=None,
@@ -307,14 +307,14 @@ def follow_particle_video(
     sim = species.parent
     #setup background
     Lx, Ly = sim.input.boxsize
-    x_grid = arange(-(window+1) * sim.dx, Lx + (window+1) * sim.dx, sim.dx)
-    y_grid = arange(-(window+1) * sim.dy, Ly + (window+1) * sim.dy, sim.dy)
+    x_grid = np.arange(-(window+1) * sim.dx, Lx + (window+1) * sim.dx, sim.dx)
+    y_grid = np.arange(-(window+1) * sim.dy, Ly + (window+1) * sim.dy, sim.dy)
     if verbose: print(purple("Calculating norm..."))
     norm = auto_norm(norm, background)
     #plot background
     if verbose: print(purple("Initializing plot..."))
     fig,ax,img = show(
-        pad(background[0], window+1, mode='wrap'),
+        np.pad(background[0], window+1, mode='wrap'),
         ax=ax,
         norm=norm,
         x=x_grid, y=y_grid,
@@ -326,7 +326,7 @@ def follow_particle_video(
     def update(i: int):
         bi = int(i)
         pi = int(i * species.pipsi)
-        img.set_array(pad(background[bi], window+1, mode='wrap'))
+        img.set_array(np.pad(background[bi], window+1, mode='wrap'))
         move_image(img, (0.5-part.x[pi])*sim.dx, (0.5-part.y[pi])*sim.dy)
     if verbose: print(purple("Rendering..."))
     func_video(vname, fig, update, len(background)-1, verbose=verbose)

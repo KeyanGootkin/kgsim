@@ -90,6 +90,8 @@ class GenericSimulation:
         self.log.info("caching is ON..." if caching else "caching is OFF...")
         self.caching = caching
         self.cache: dict = {}
+    
+    def __fspath__(self): return self.path
 
 class SimulationGroup(Folder):
     def __init__(self, path: str, simtype = GenericSimulation, **sim_kwds) -> None:

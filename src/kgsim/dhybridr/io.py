@@ -8,7 +8,7 @@ from importlib.metadata import version
 from kgsim.templates import dHybridRtemplate
 
 from kbasic.parsing import File
-from numpy import float32, float64, ndarray, unique, r_
+import numpy as np
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                                    Errors                                      <|===|-<
@@ -78,7 +78,7 @@ def python_match_input(python_code) -> str:
             return '.false.'
         case number if type(number) == int:
             return f"{python_code}"
-        case number if type(number) in [float, float64, float32]:
+        case number if type(number) in [float, np.float64, np.float32]:
             if str(number).rsplit('.', maxsplit=1)[-1] == '0':
                 return f"{int(python_code)}."
             elif 'e' in str(number):
@@ -93,7 +93,7 @@ def python2input(code):
     :param code: iterable containing python objects
     :return: list of input file equivalents
     """
-    if not type(code) in [tuple, list, ndarray]:
+    if not type(code) in [tuple, list, np.ndarray]:
         return python_match_input(code)
     input_code = [f"{python_match_input(x)}," for x in code]
     return "".join(input_code)
@@ -111,7 +111,7 @@ def input2python(code):
 
 def is_input_header_boarder(line: str) -> bool:
     """docstring"""
-    return len(chars:=unique(list(line)))==3 and all(chars == unique(list("! -")))
+    return len(chars:=np.unique(list(line)))==3 and all(chars == np.unique(list("! -")))
 
 def is_input_section_header(line: str) -> bool:
     """docstring"""
@@ -132,7 +132,7 @@ class InputParameter:
     """a class to format input parameters for dHybridR input files"""
     def __init__(self, name: str, value, comment: str = None) -> None:
         self.name = name
-        self.input_name = name if type(value) not in [list, tuple, ndarray] \
+        self.input_name = name if type(value) not in [list, tuple, np.ndarray] \
                             else f"{name}(1:{len(value)})"
         self.value = value
         self.comment = "" if comment is None else "!"+comment
@@ -300,7 +300,7 @@ class dHybridRinput(File):
             for par_name, par in sec.params.items():
                 all_params.append(par_name)
                 setattr(self, par_name, par.value)
-        if len(unique(all_params))!=len(all_params):
+        if len(np.unique(all_params))!=len(all_params):
             print("you have a duplicate parameter in your input file! >:-(\n\n", all_params)
 
     def save_changes(self) -> None:
@@ -320,7 +320,7 @@ class dHybridRinput(File):
         first_sections = "\n".join([str(sec) for sec in sections_not_all_species]).split("\n")
         species_sections  = "\n".join([str(sp) for sp in self.species.values()]).split("\n")
         final_section = str(self.sections['diag_species_total']).split("\n")
-        self.lines = r_[
+        self.lines = np.r_[
             head,
             first_sections,
             species_sections,

@@ -5,17 +5,17 @@ from typing import Optional
 from kgsim.fields.scalar import ScalarField
 from kgsim.fields.vector import VectorField
 from kbasic.typing import Array, Number
-from numpy import gradient, cumsum, ndarray, inf, array
+import numpy as np
 from numpy.typing import NDArray, ArrayLike
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                            Functions                            <|===|-<
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
-def ddx(F: ArrayLike, dx: Number) -> NDArray: return gradient(F, dx)[-1]
-def ddy(F: ArrayLike, dy: Number) -> NDArray: return gradient(F, dy)[-2]
-def ddz(F: ArrayLike, dz: Number) -> NDArray: return gradient(F, dz)[-3]
-def intdx(F: ArrayLike, dx: Number) -> NDArray: return cumsum(F, axis=1) * dx
-def intdy(F: ArrayLike, dy: Number) -> NDArray: return cumsum(F, axis=0) * dy
+def ddx(F: ArrayLike, dx: Number) -> NDArray: return np.gradient(F, dx)[-1]
+def ddy(F: ArrayLike, dy: Number) -> NDArray: return np.gradient(F, dy)[-2]
+def ddz(F: ArrayLike, dz: Number) -> NDArray: return np.gradient(F, dz)[-3]
+def intdx(F: ArrayLike, dx: Number) -> NDArray: return np.cumsum(F, axis=1) * dx
+def intdy(F: ArrayLike, dy: Number) -> NDArray: return np.cumsum(F, axis=0) * dy
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                             Classes                             <|===|-<
@@ -30,7 +30,7 @@ class NablaOperator:
         """docstring"""
         if not di:
             match Field:
-                case ndarray(): pass 
+                case np.ndarray(): pass 
                 case ScalarField(parent=None): return (1, 1, 1)
                 case ScalarField(ndims=3): return (Field.parent.dz, Field.parent.dy, Field.parent.dx)
                 case ScalarField(ndims=2): return (Field.parent.dy, Field.parent.dx)
@@ -46,7 +46,7 @@ class NablaOperator:
         match other:
             case VectorField():
                 d = self.parse_grid_di(other.x)
-                dz,dy,dx = d if len(d)==3 else tuple([inf, *d])
+                dz,dy,dx = d if len(d)==3 else tuple([np.inf, *d])
                 dFxdx = ddx(other.x[:], dx)
                 dFydy = ddy(other.y[:], dy)
                 dFzdz = ddz(other.z[:], dz) if other.ndims==3 else 0
@@ -59,7 +59,7 @@ class NablaOperator:
         match other:
             case VectorField():
                 d = self.parse_grid_di(other.x)
-                dz,dy,dx = d if len(d)==3 else tuple([inf, *d])
+                dz,dy,dx = d if len(d)==3 else tuple([np.inf, *d])
                 # dt = 1 if not other.parent else other.parent.dt
                 dFzdy = ddy(other.z[:], dy)
                 dFydz = ddz(other.y[:], dz) if other.ndims==3 else 0
@@ -74,37 +74,37 @@ class NablaOperator:
                     caching=other.caching, verbose=other.verbose, parent=other.parent, 
                     name=f"Curl of {other.name}", latex=fr"$\Nabla \times {other.latex}"
                 )
-            case ndarray():
+            case np.ndarray():
                 d = self.parse_grid_di(other, di)
-                dz,dy,dx = d if len(d)==3 else tuple([inf, *d])
+                dz,dy,dx = d if len(d)==3 else tuple([np.inf, *d])
                 dFzdy = ddy(other[-3], dy) if len(d)==3 else 0
                 dFydz = ddz(other[-2], dz) if len(d)==3 else 0
                 dFxdz = ddz(other[-1], dz) if len(d)==3 else 0
                 dFzdx = ddx(other[-3], dx) if len(d)==3 else 0
                 dFydx = ddx(other[-2], dx)
                 dFxdy = ddy(other[-1], dy)
-                return array([
+                return np.array([
                     dFydx - dFxdy,
                     dFxdz - dFzdx,
                     dFzdy - dFydz
                 ]) if len(d)==3 else dFydx - dFxdy
-    def __call__(self, *args, **kwds) -> VectorField: # gradient
+    def __call__(self, *args, **kwds) -> VectorField: # np.gradient
         match args:
             case (ScalarField(),):
                 F: ScalarField = args[0]
-                arr: ndarray = F[:]
+                arr: np.ndarray = F[:]
                 di: tuple[float] = F.di if 'di' not in kwds.keys() else kwds['di']
-                gradarr: ndarray = gradient(arr, di)
+                gradarr: np.ndarray = np.gradient(arr, di)
                 # assume that the 0th axis is time, as will be the case with all simulation outputs, but not necessarily numpy arrays
                 # assume that the last axis is x
                 return VectorField(
                     *gradarr[:0:-1],
                     caching=F.caching, verbose=F.verbose, name="grad-"+F.name, latex=fr"$\Nabla {F.latex[1:]}", parent=F.parent
                 )
-            case (ndarray(),):
+            case (np.ndarray(),):
                 arr = args[0]
                 di = kwds['di']
-                gradarr = gradient(arr, di)
+                gradarr = np.gradient(arr, di)
                 return VectorField(
                     *gradarr[:0:-1]
                 )

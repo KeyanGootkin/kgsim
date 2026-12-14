@@ -2,10 +2,10 @@
 # >-|===|>                             Imports                             <|===|-<
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 from kgsim.fields import ScalarField, VectorField
-
+import numpy as np
 from kbasic.parsing import File
 from scipy.io import FortranFile
-from numpy import pi, ndarray, array, zeros, arange, tanh, cos, sin, sqrt, float32
+from numpy.typing import ArrayLike
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                            Functions                            <|===|-<
@@ -17,9 +17,9 @@ def parse_config_value(val:str):
         val (str): The string representing the value after the = for each line of the configuration file
 
     Returns:
-        str | int | float | ndarray: the python object corresponding to the configuration value
+        str | int | float | array: the python object corresponding to the configuration value
     """
-    if "," in val: return array([float(x) for x in val.split(',')])
+    if "," in val: return np.array([float(x) for x in val.split(',')])
     elif "." in val: return float(val)
     elif val[0] in "1234567890": return int(val)
     else: return val
@@ -128,10 +128,10 @@ class dHybridRinitializer:
                 self.shape = (self.Ny, self.Nx, self.Nz)
 
     def build_B_field(self): 
-        self.B = array([zeros(self.input.ncells) for i in range(2)])
+        self.B = array([np.zeros(self.input.ncells) for i in range(2)])
     def build_u_field(self):
-        self.u = array([zeros(self.input.ncells) for i in range(2)])
-    def save_init_field(self, field: ndarray, path: str): 
+        self.u = array([np.zeros(self.input.ncells) for i in range(2)])
+    def save_init_field(self, field: Array, path: str): 
         FortranFile(path, 'w').write_record(field)
     def prepare_simulation(self):
         self.build_B_field()
@@ -155,13 +155,13 @@ class FlareWaveInit(dHybridRinitializer):
         self.psi0 = psi0
 
     def build_B_field(self, unknown_variable=69.12):
-        x = arange(0, self.Nx) * self.dx
-        y = arange(0, self.Ny) * self.dy
+        x = np.arange(0, self.Nx) * self.dx
+        y = np.arange(0, self.Ny) * self.dy
         Bx = array([
-            self.B0 * (tanh((y - 0.25*self.L[1])/self.w0) - tanh((y - 0.75*self.L[1])/self.w0) - 1)
+            self.B0 * (np.tanh((y - 0.25*self.L[1])/self.w0) - np.tanh((y - 0.75*self.L[1])/self.w0) - 1)
         for i in range(len(x))]).T
         By = array([
-            (unknown_variable / self.L[0]) * cos(2*pi*x / self.L[0]) * sin(2*pi*x / self.L[0])**10
+            (unknown_variable / self.L[0]) * np.cos(2*np.pi*x / self.L[0]) * np.sin(2*np.pi*x / self.L[0])**10
         for i in range(len(y))])
-        Bz = sqrt(self.B0**2 + self.Bg**2 - Bx**2)
-        self.B = array([Bx.T, By.T, Bz.T], dtype=float32)   
+        Bz = np.sqrt(self.B0**2 + self.Bg**2 - Bx**2)
+        self.B = array([Bx.T, By.T, Bz.T], dtype=np.float32)   

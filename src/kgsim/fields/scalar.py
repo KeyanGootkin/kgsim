@@ -11,8 +11,7 @@ from kbasic.parsing import File, Folder, ensure_path, configure_log
 from kbasic.typing import Array, Number
 from kplot import show, default_cmap, show_video
 from numpy.typing import NDArray, ArrayLike
-from numpy import ndarray, array, prod, arange, nanmin, nanmax, nanmean, nanstd, \
-                  nanmedian, inf, append, float32, loadtxt, savetxt
+import numpy as np
 from h5py import File as h5File
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
@@ -92,7 +91,7 @@ class ScalarField:
                 else: self._from_csv(self.path)
             #or if its already been read
             case Array():
-                self._from_numpy(array(source))
+                self._from_numpy(np.array(source))
             case _: raise TypeError(f"{source} of wrong type: {type(source)}")
         # read the stats file
         if parent: self.stats = Folder(f"{self.parent.path}/stats")
@@ -128,11 +127,11 @@ class ScalarField:
                         item.step if not item.step is None else 1
                     )
                 ]
-                return array([
+                return np.array([
                     self.cache[i] if self.caching and i in self.cache \
                     else self.reader(self.file_names[i], i) for i in item_iters
                 ])
-            case Array(): return array([
+            case Array(): return np.array([
                 self.cache[i] if self.caching and i in self.cache \
                 else self.reader(self.file_names[i], i) for i in item
             ])
@@ -143,25 +142,25 @@ class ScalarField:
         self.reader: Callable = self._read_h5_file
         self.shape = self[0].shape
         self.ndims = len(self.shape)
-        self.size = prod(self.shape) * len(self)
+        self.size = np.prod(self.shape) * len(self)
 
     def _from_h5(self, file:str) -> None:
         self.file = file.path if isinstance(file, File) else file
         self.array = self._read_h5_file(file, 0)
         self.shape = self.array.shape
         self.ndims = len(self.shape)
-        self.size = prod(self.shape) * len(self)
+        self.size = np.prod(self.shape) * len(self)
 
     def _read_h5_file(self, file:str, item) -> NDArray:
         with h5File(file, 'r') as f:
-            output = array(f["DATA"][:])
+            output = np.array(f["DATA"][:])
             #GODDMANIT I HATE THAT IT DOES Y,X and not X,Y
             if self.caching: self.cache[item] = output
             return output
 
     def _read_csv_file(self, file:str) -> None: pass
 
-    def _from_numpy(self, arr:ndarray) -> None:
+    def _from_numpy(self, arr:np.ndarray) -> None:
         self.array = arr
         self.shape = arr.shape
         self.ndims = len(self.shape)
@@ -177,41 +176,41 @@ class ScalarField:
                 self.stats.median,
                 self.stats.mean,
                 self.stats.std
-            ) = loadtxt(
-                self.statsFile.path, delimiter=',', dtype=float32, skiprows=1
+            ) = np.loadtxt(
+                self.statsFile.path, delimiter=',', dtype=np.float32, skiprows=1
             )
-            self.min = nanmin(self.stats.min)
-            self.max = nanmax(self.stats.max)
+            self.min = np.nanmin(self.stats.min)
+            self.max = np.nanmax(self.stats.max)
         else:
             self.log.warning("CREATING STATSFILE, THIS MAY TAKE A WHILE...")
             ensure_path(self.statsFile.parent.path)
-            data = array([
-                [nanmin(frame) for frame in self],
-                [nanmax(frame) for frame in self],
-                [nanmean(frame) for frame in self],
-                [nanmedian(frame) for frame in self],
-                [nanstd(frame) for frame in self],
-            ], dtype=float32)
-            self.min = nanmin(data[0])
-            self.max = nanmax(data[1])
-            savetxt(self.statsFile.path, data, delimiter=',', header="min,max,median,mean,std")
+            data = np.array([
+                [np.nanmin(frame) for frame in self],
+                [np.nanmax(frame) for frame in self],
+                [np.nanmean(frame) for frame in self],
+                [np.nanmedian(frame) for frame in self],
+                [np.nanstd(frame) for frame in self],
+            ], dtype=np.float32)
+            self.min = np.nanmin(data[0])
+            self.max = np.nanmax(data[1])
+            np.savetxt(self.statsFile.path, data, delimiter=',', header="min,max,median,mean,std")
 
     @cached_property #cached property only is used if self.min not set by stats file
     def min(self) -> Number:
         """docstring"""
-        x = inf
+        x = np.inf
         for frame in self:
-            y = append(frame, x)
-            x = nanmin(y)
+            y = np.append(frame, x)
+            x = np.nanmin(y)
         return x
 
     @cached_property #cached property only is used if self.max not set by stats file
     def max(self) -> Number:
         """docstring"""
-        x = -inf
+        x = -np.inf
         for frame in self:
-            y = append(frame, x)
-            x = nanmax(y)
+            y = np.append(frame, x)
+            x = np.nanmax(y)
         return x
 
     @cached_property
@@ -222,8 +221,8 @@ class ScalarField:
     def show(self, item:int, **kwargs) -> None:
         """docstring"""
         if hasattr(self.parent, 'dx'):
-            x_ticks = arange(0, self.parent.input.boxsize[0], self.parent.dx)
-            y_ticks = arange(0, self.parent.input.boxsize[1], self.parent.dy)
+            x_ticks = np.arange(0, self.parent.input.boxsize[0], self.parent.dx)
+            y_ticks = np.arange(0, self.parent.input.boxsize[1], self.parent.dy)
         else:
             x_ticks = None
             y_ticks = None

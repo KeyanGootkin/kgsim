@@ -13,7 +13,7 @@ from kbasic import Folder, verbose_bar
 from kplot import default_cmap, show_video
 
 from numpy.typing import NDArray
-from numpy import ndarray, array, sqrt, zeros, arange, cumsum, hypot
+import numpy as np
 
 from matplotlib.pyplot import gca
 from matplotlib.axes import Axes
@@ -23,16 +23,16 @@ from matplotlib.axes import Axes
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 def Az(Bx, By, dx=1, dy=1):
     """docstring"""
-    Az = zeros(Bx.shape)
-    Az[1:] = cumsum(Bx[1:]*dy, axis=0)
-    Az[:,1:] = (Az[:,0]-cumsum(By[:,1:]*dx, axis=1).T).T
+    Az = np.zeros(Bx.shape)
+    Az[1:] = np.cumsum(Bx[1:]*dy, axis=0)
+    Az[:,1:] = (Az[:,0]-np.cumsum(By[:,1:]*dx, axis=1).T).T
     return Az
 
 def _vector_mag(V):
     """docstring"""
     homo = all([len(V.x[i])==len(V.x[0]) for i in range(len(V))])
-    return array([
-        sqrt(sum([
+    return np.array([
+        np.sqrt(sum([
             c[i]**2 for c in V.components
         ])) for i in verbose_bar(range(len(V)), V.verbose, desc="taking magnitude...")
     ], dtype=float if homo else object)
@@ -98,7 +98,7 @@ class VectorField:
 
     def __getitem__(self, item: int|slice) -> NDArray:
         match type(item):
-            case int(): return array([c[item] for c in self.components])
+            case int(): return np.array([c[item] for c in self.components])
             case slice():
                 item_iters = [
                     i for i in range(
@@ -107,7 +107,7 @@ class VectorField:
                         item.step if not item.step is None else 1
                     )
                 ]
-                return array([
+                return np.array([
                     [
                         c[i] for c in self.components
                     ] for i in item_iters
@@ -139,9 +139,9 @@ class VectorField:
                 for c in self.components:
                     setattr(self, c.name[-1], c)
             # init from numpy arrays or pre-initialized ScalarFields, assume xyz order
-            case (ndarray(), *_) | (ScalarField(), *_):
+            case (np.ndarray(), *_) | (ScalarField(), *_):
                 assert len(source)<=3
-                assert all(isinstance(c, ndarray) for c in source)
+                assert all(isinstance(c, np.ndarray) for c in source)
                 self.components = source
                 for c,cn in zip(source, 'xyz'):
                     setattr(self, cn, c)
@@ -154,14 +154,14 @@ class VectorField:
             assert self.ndims==3, "only 3D vector fields can be dotted at this time"
             assert other.ndims==3, "Can only dot into a 3D vector field at this time"
             if self.verbose: print("constructing A...")
-            A = array([
+            A = np.array([
                 [
                     [
                         [self.x[k][i,j], self.y[k][i,j], self.z[k][i,j]]
                     for i in range(self.shape[0])]
                 for j in range(self.shape[1])] 
             for k in verbose_bar(range(len(self)), self.verbose, desc="constructing A...")])
-            B = array([
+            B = np.array([
                 [
                     [
                         [other.x[k][i,j], other.y[k][i,j], other.z[k][i,j]]
@@ -174,7 +174,7 @@ class VectorField:
         if type(other)==VectorField: 
             assert self.ndims==3, "only 3D vector fields can be crossed at this time"
             assert other.ndims==3, "Can only cross into a 3D vector field at this time"
-            return array([
+            return np.array([
                 self.y[k]*other.z[k] - self.z[k]*other.y[k], 
                 self.z[k]*other.x[k] - self.x[k]*other.z[k],
                 self.x[k]*other.y[k] - self.y[k]*other.x[k]
@@ -184,16 +184,16 @@ class VectorField:
     def potential(self) -> NDArray:
         match len(self.x.shape):
             case 2: 
-                return array([Az(self.x[i], self.y[i], dx=self.dx, dy=self.dy) for i in range(len(self))])
+                return np.array([Az(self.x[i], self.y[i], dx=self.dx, dy=self.dy) for i in range(len(self))])
 
     def calc_perp(self, item=None) -> NDArray: 
         if not item:
-            self.perp = array([
-                hypot(self.perpendicular[0][j], self.perpendicular[1][j]) 
+            self.perp = np.array([
+                np.hypot(self.perpendicular[0][j], self.perpendicular[1][j]) 
                 for j in verbose_bar(range(len(self)), self.verbose, desc="perpendicularizing")
             ])
         elif type(item)==int: 
-            self.perp = hypot(self.perpendicular[0][item], self.perpendicular[1][item])
+            self.perp = np.hypot(self.perpendicular[0][item], self.perpendicular[1][item])
         elif type(item)==slice: 
             item_iters = [
                 i for i in range(
@@ -202,7 +202,7 @@ class VectorField:
                     item.step if item.step else 1
                 )
             ]
-            self.perp = array([hypot(self.perpendicular[0][j], self.perpendicular[1][j]) for j in item_iters])
+            self.perp = np.array([np.hypot(self.perpendicular[0][j], self.perpendicular[1][j]) for j in item_iters])
         else: raise TypeError(f"calc_perp only takes ints, slices, or None for item, not {type(item)}-type objects")
 
     def set_parallel(self, component:str) -> None:
@@ -233,7 +233,7 @@ class VectorField:
                 @show_video(
                     name=self.name+"_par", latex=fr"${self.name}_\parallel$", norm=norm, cmap=cmap
                 )
-                def reveal_thyself(s, **kwargs): return array([self.parallel[i] for i in range(len(self))])
+                def reveal_thyself(s, **kwargs): return np.array([self.parallel[i] for i in range(len(self))])
         reveal_thyself(self if self.parent is None else self.parent, **kwrg)
 
     def quiver(
@@ -252,9 +252,9 @@ class VectorField:
         match x, y:
             case None, None:
                 dx = int(self.x[0].shape[1] // density)
-                x = arange(0, self.x[0].shape[1], dx)
+                x = np.arange(0, self.x[0].shape[1], dx)
                 dy = int(self.y[0].shape[0] // density)
-                y = arange(0, self.x[0].shape[0], dy)
+                y = np.arange(0, self.x[0].shape[0], dy)
         # plot data
         print(dx, dy)
         if not transpose:

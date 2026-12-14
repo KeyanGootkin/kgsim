@@ -5,27 +5,24 @@
 from math import sqrt
 from collections.abc import Iterable
 from kbasic import verbose_bar, Tex
-from numpy import ndarray, array, mgrid, random, floor_divide, hypot, where, roll, interp, log10, \
-    argsort
-from numpy import abs as npabs
-from numpy import mean as npmean
+import numpy as np
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                                   Functions                                    <|===|-<
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
-def select_random_pixels(image: ndarray, fill_fraction):
+def select_random_pixels(image: np.ndarray, fill_fraction):
     """select fill_fraction of pixels of image randomly"""
     (Nx, Ny) = image.shape
     if fill_fraction==1:
-        X2D, Y2D = mgrid[:Nx, :Ny]
+        X2D, Y2D = np.mgrid[:Nx, :Ny]
         x, y = X2D.flatten(), Y2D.flatten()
         return x, y
-    pixel_numbers = random.choice(
+    pixel_numbers = np.random.choice(
         image.size,
         size=int((image.size*fill_fraction)//1),
         replace=False
     )
-    x = floor_divide(pixel_numbers, Nx)
+    x = np.floor_divide(pixel_numbers, Nx)
     y = pixel_numbers % Nx
     return x, y
 
@@ -33,11 +30,11 @@ def single_point_single_lag_structure_function(i, j, p, u, l):
     """docstring"""
     (Nx, Ny) = u.shape
     # prepare annulus selection function
-    grid = mgrid[-Nx//2:Nx//2, -Ny//2:Ny//2]
-    grid = hypot(grid[0], grid[1])
-    grid = where(grid//1 == l, True, False)
-    in_annulus = lambda i, j: roll(grid, (i - Nx//2, j - Ny//2), axis=(0,1))
-    return npmean(npabs(u[i,j] - u[in_annulus(i,j)])**p)
+    grid = np.mgrid[-Nx//2:Nx//2, -Ny//2:Ny//2]
+    grid = np.hypot(grid[0], grid[1])
+    grid = np.where(grid//1 == l, True, False)
+    in_annulus = lambda i, j: np.roll(grid, (i - Nx//2, j - Ny//2), axis=(0,1))
+    return np.mean(np.abs(u[i,j] - u[in_annulus(i,j)])**p)
 
 def single_structure_function(p, u, l, sample, verbose, _is_multi: bool = False):
     """
@@ -58,16 +55,16 @@ def single_structure_function(p, u, l, sample, verbose, _is_multi: bool = False)
     # select the pixels to calculate the structure function for
     x_selected, y_selected = select_random_pixels(u, 1 if sample=='all' else sample)
     # prepare annulus selection function
-    grid = mgrid[-Nx//2:Nx//2, -Ny//2:Ny//2]
-    grid = hypot(grid[0], grid[1])
-    grid = where(grid//1 == l, True, False)
-    in_annulus = lambda i, j: roll(grid, (i - Nx//2, j - Ny//2), axis=(0,1))
+    grid = np.mgrid[-Nx//2:Nx//2, -Ny//2:Ny//2]
+    grid = np.hypot(grid[0], grid[1])
+    grid = np.where(grid//1 == l, True, False)
+    in_annulus = lambda i, j: np.roll(grid, (i - Nx//2, j - Ny//2), axis=(0,1))
     if sample=='all':
-        return array([
+        return np.array([
             # for pixel i,j
-            npmean(
+            np.mean(
                 # take the mean of |u_ij - u_annulus|^p for all values of u in the annulus
-                npabs(u[i, j] - u[in_annulus(i, j)]) ** p
+                np.abs(u[i, j] - u[in_annulus(i, j)]) ** p
             ) for i,j in verbose_bar(zip(x_selected, y_selected), verbose, total=len(x_selected))
         ]).reshape(u.shape)
     br = verbose_bar(
@@ -79,16 +76,16 @@ def single_structure_function(p, u, l, sample, verbose, _is_multi: bool = False)
         leave=False
     )
     # take the mean of |u_ij - u_annulus|^p for all selected pixels
-    return npmean(array([
-            npmean(
-                npabs(u[i, j] - u[in_annulus(i, j)]) ** p
+    return np.mean(np.array([
+            np.mean(
+                np.abs(u[i, j] - u[in_annulus(i, j)]) ** p
             ) for i,j in br
         ]))
 
 def S(
         p: int,
-        u: ndarray,
-        l: int|ndarray|list,
+        u: np.ndarray,
+        l: int|np.ndarray|list,
         sample: str|float = "all",
         verbose: bool = True
 ):
@@ -110,13 +107,13 @@ def S(
         # if we want to calculate a series of l's
         case Iterable():
             lbar = verbose_bar(l, verbose, total=len(l), position=0)
-            return array([
+            return np.array([
                 single_structure_function(p,u,li,sample,False,_is_multi=True) for li in lbar
             ])
 
 def log_interp(x_interp, x, y):
     """perform interpolation in logspace"""
-    return 10**interp(log10(x_interp), log10(x), log10(y))
+    return 10**np.interp(np.log10(x_interp), np.log10(x), np.log10(y))
 
 def sonic_scale(u, sample=0.01, tolerance=0.05, Ntries=10, return_spectrum=False, verbose=True):
     """compute the lag at which S(1, u, l)=1"""
@@ -135,7 +132,7 @@ def sonic_scale(u, sample=0.01, tolerance=0.05, Ntries=10, return_spectrum=False
 
     all_l, all_s = [left, guess, right], [Sl, Sg, Sr]
 
-    while npabs(Sg-1) > tolerance:
+    while np.abs(Sg-1) > tolerance:
         if Sg>1:
             Sr=Sg
             right=guess
@@ -156,6 +153,6 @@ def sonic_scale(u, sample=0.01, tolerance=0.05, Ntries=10, return_spectrum=False
             if verbose: print(f"S({guess})={Sg}")
             break
     if return_spectrum:
-        sort = argsort(all_l)
-        return guess, array(all_l)[sort], array(all_s)[sort]
+        sort = np.argsort(all_l)
+        return guess, np.array(all_l)[sort], np.array(all_s)[sort]
     return guess

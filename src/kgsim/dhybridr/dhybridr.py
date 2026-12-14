@@ -7,9 +7,7 @@ from glob import glob
 from os import system
 from os.path import exists
 from h5py import File as h5File
-from numpy import mean, linspace, diff, exp, array, prod, inf, vstack, nanmin, nanmax, append, \
-    ndarray, arange
-from numpy.random import choice
+import numpy as np
 
 from kgsim.fields import ScalarField, VectorField, Az, single_point_single_lag_structure_function
 from kgsim.simulation import GenericSimulation, SimulationGroup
@@ -24,6 +22,7 @@ from kbasic.bar import verbose_bar
 from kbasic.strings import purple
 from kbasic.parsing import Folder, Path, File
 from kbasic.vectors import Vector
+from kbasic.typing import Array
 
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                                  Definitions                                   <|===|-<
@@ -35,7 +34,7 @@ track_keys = [
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
 # >-|===|>                                   Functions                                    <|===|-<
 # !==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==!==
-def create_dhybridr_data_file(data: ndarray, path: Path) -> h5File:
+def create_dhybridr_data_file(data: Array, path: Path) -> h5File:
     """docstring"""
     with h5File(path, 'a') as file:
         file['DATA'] = data
@@ -71,11 +70,11 @@ def dhybridr_field_writer(field, destination):
 def extract_energy(file_name: str) -> tuple:
     """docstring"""
     with h5File(file_name, 'r') as file:
-        fE = mean(file["DATA"], axis=1)
+        fE = np.mean(file["DATA"], axis=1)
         [low, high] = file["AXIS"]["X2 AXIS"][:]
-        lne = linspace(low, high, fE.shape[0])
-        dlne = diff(lne)[0]
-        E = exp(lne)
+        lne = np.linspace(low, high, fE.shape[0])
+        dlne = np.diff(lne)[0]
+        E = np.exp(lne)
         return E, fE, dlne
 
 
@@ -95,7 +94,7 @@ def times(simulation: GenericSimulation, ndigits: int = 7) -> list[float]:
     Returns:
         list[float]: the time (in simulation units) of each snapshot of the simulation.
     """
-    x = list(array(iters(simulation)).astype(float) * simulation.dt)
+    x = list(np.array(iters(simulation)).astype(float) * simulation.dt)
     return [round(xi, ndigits) for xi in x]
 
 
@@ -127,12 +126,12 @@ def particle_video(
     fn = sim.path+"/Output/Tracks/Sp01/track_Sp01.h5"
     with h5File(fn) as file:
         # extract particle tracks based on the particles argument
-        tags = array(list(file.keys()))
+        tags = np.array(list(file.keys()))
         match particles:
             case [str(x), ]: selected = particles
-            case int(x): selected = choice(tags, size=x, replace=False)
-        sx, sy = array(
-            [file[t]['x1'] for t in selected]).T, array([file[t]['x2'] for t in selected]
+            case int(x): selected = np.random.choice(tags, size=x, replace=False)
+        sx, sy = np.array(
+            [file[t]['x1'] for t in selected]).T, np.array([file[t]['x2'] for t in selected]
         ).T
         # setup background
         if not background: background = sim.density
@@ -204,8 +203,8 @@ class dHybridRparticle(Particle):
         u = abs(self.parent.u)
         xcells = (self.x // self.parent.dx).astype(int)
         ycells = (self.y // self.parent.dy).astype(int)
-        pis = arange(len(self.parent)-1) * self.species.pipsi
-        return array([
+        pis = np.arange(len(self.parent)-1) * self.species.pipsi
+        return np.array([
             single_point_single_lag_structure_function(
                 xcells[i], ycells[i], 1, u[bi], l
                 ) for i,bi in verbose_bar(zip(pis, range(len(self.parent))), self.parent.verbose)
@@ -255,16 +254,16 @@ class dHybridRspecies(Species):
     def load(self):
         """docstring"""
         with h5File(self.path) as file:
-            self.tags = array(list(file.keys()))
+            self.tags = np.array(list(file.keys()))
             self.loaded = True
 
     def sample(self, N: int = 1, load: bool = True, verbose: bool = False):
         """docstring"""
         if verbose: print(purple(f"Drawing samples from {self.parent.name}'s {self.name}..."))
-        particle_list = array([
+        particle_list = np.array([
             dHybridRparticle(
                 self, t, load=load
-            ) for t in verbose_bar(choice(self.tags, size=N), verbose)
+            ) for t in verbose_bar(np.random.choice(self.tags, size=N), verbose)
         ])
         if len(particle_list)==1: return particle_list[0]
         else: return particle_list
@@ -306,7 +305,7 @@ class dHybridR(GenericSimulation):
             if debug:
                 self.log.debug(f"Δt - parse output: {time()-self.start:.1E} s")
                 self.start = time()
-            self.ncores: int = int(prod(self.input.node_number))
+            self.ncores: int = int(np.prod(self.input.node_number))
             self.ncores_charged: int = self.ncores + self.ncores % 128
         self.restartDir = Folder(self.path+"/Restart")
 
@@ -325,15 +324,15 @@ class dHybridR(GenericSimulation):
                 self.energy_grid,
                 self.energy_pdf,
                 self.dlne
-            ] = array([[*extract_energy(f)] for f in self.etx1.file_names], dtype=object).T
-            self.energy_grid = vstack(self.energy_grid)
-            self.energy_pdf = vstack(self.energy_pdf)
-            self.dlne = vstack(self.dlne)
+            ] = np.array([[*extract_energy(f)] for f in self.etx1.file_names], dtype=object).T
+            self.energy_grid = np.vstack(self.energy_grid)
+            self.energy_pdf = np.vstack(self.energy_pdf)
+            self.dlne = np.vstack(self.dlne)
             return getattr(self, attr)
         elif attr in ['runtime', 'corehours', 'corehours_charged'] and self.out.exists:
             #run time as calculated from out file, in hours
             self.runtime: float = self.out.runtime
-            self.corehours: float = self.runtime * prod(self.ncores)
+            self.corehours: float = self.runtime * np.prod(self.ncores)
             self.corehours_charged: float = self.runtime * self.ncores_charged
             if self.debug:
                 self.log.debug(f"calc corehours: {time()-self.start}")
@@ -364,7 +363,7 @@ class dHybridR(GenericSimulation):
         self.dx: float = self.input.boxsize[0]/self.input.ncells[0]
         self.dy: float = self.input.boxsize[1]/self.input.ncells[1]
         self.dz: float = self.input.boxsize[2]/self.input.ncells[2] \
-                         if len(self.input.boxsize)==3 else inf
+                         if len(self.input.boxsize)==3 else np.inf
 
     def run(self, initializer: dHybridRinitializer, submit_script: AnvilSubmitScript) -> None:
         """docstring"""
@@ -488,8 +487,8 @@ class dHybridR(GenericSimulation):
         if self.debug:
             self.log.debug(f"Δt - set species: {time()-self.start:.1E} s")
             self.start = time()
-        self.iter = array(iters(self))
-        self.time = array(times(self))
+        self.iter = np.array(iters(self))
+        self.time = np.array(times(self))
 
     def save_field(self, field: ScalarField | VectorField) -> None:
         """docstring"""
@@ -499,14 +498,14 @@ class dHybridR(GenericSimulation):
 
     def magnetic_potential_extrema(self):
         """docstring"""
-        n, x = inf, -inf
+        n, x = np.inf, -np.inf
         for i in verbose_bar(range(len(self)), self.verbose, total=len(self)):
             # const = 0 if i==0 else -self.E.z[i-1][0,0]*self.dt
             potential = Az(self.B.x[i], self.B.y[i], dx=self.dx, dy=self.dy)
-            yn = append(n, potential)
-            n = nanmin(yn)
-            # yx = append(x, potential)
-            x = nanmax(yn)
+            yn = np.append(n, potential)
+            n = np.nanmin(yn)
+            # yx = np.append(x, potential)
+            x = np.nanmax(yn)
         return n, x
 
 class dHybridRgroup(SimulationGroup):
